@@ -2,7 +2,7 @@
 
 > **Integration brief for the Verona engineering team**\
 > **Academic data source:** SIA Universitas Mataram (SIA UNRAM)\
-> **Target website:** https://sia.unram.ac.id/\
+> **Target website:** https://sia.unram.ac.id/
 > **Status:** Integration proposal and demo preparation
 
 ## TL;DR
