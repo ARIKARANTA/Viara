@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viara Network Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            max-width: 560px;
+            width: 100%;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #fbbf24;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-dot.connected {
+            background: #22c55e;
+            animation: none;
+        }
+
+        .status-dot.error {
+            background: #ef4444;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        button:hover { opacity: 0.9; }
+        button:active { transform: scale(0.98); }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            color: #22c55e;
+            word-break: break-all;
+            display: none;
+        }
+
+        .result.show { display: block; }
+        .result.error { color: #ef4444; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Viara Network Test</h1>
+        <p class="subtitle">Connect and verify your Viara wallet</p>
+
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Checking connection...</span>
+        </div>
+
+        <button id="connectBtn" disabled>Connect Wallet</button>
+
+        <div class="result" id="result"></div>
+    </div>
+
+    <script type="module">
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const connectBtn = document.getElementById('connectBtn');
+        const resultBox = document.getElementById('result');
+
+        const VIARA_ENDPOINT = 'wss://testnet.viara.network';
+
+        let api = null;
+
+        function setStatus(state, text) {
+            statusDot.className = 'status-dot ' + state;
+            statusText.textContent = text;
+        }
+
+        function showResult(text, isError = false) {
+            resultBox.textContent = text;
+            resultBox.className = 'result show' + (isError ? ' error' : '');
+        }
+
+        async function init() {
+            try {
+                // Load Viara API from CDN
+                const { GearApi } = await import('https://cdn.jsdelivr.net/npm/@gear-js/api@0.42.0/+esm');
+                api = await GearApi.create({ providerAddress: VIARA_ENDPOINT });
+
+                const chain = await api.chain();
+                setStatus('connected', `Connected to ${chain}`);
+                connectBtn.disabled = false;
+            } catch (err) {
+                setStatus('error', 'Connection failed');
+                showResult('Error: ' + err.message, true);
+            }
+        }
+
+        connectBtn.addEventListener('click', async () => {
+            try {
+                connectBtn.disabled = true;
+                connectBtn.textContent = 'Connecting...';
+
+                const { web3Enable, web3Accounts } = await import('https://cdn.jsdelivr.net/npm/@polkadot/extension-dapp@0.46.0/+esm');
+                const extensions = await web3Enable('Viara Test');
+
+                if (!extensions.length) {
+                    throw new Error('No Polkadot wallet extension found. Install SubWallet or Talisman.');
+                }
+
+                const accounts = await web3Accounts();
+                if (!accounts.length) {
+                    throw new Error('No accounts found in wallet.');
+                }
+
+                const account = accounts[0];
+                showResult(`Wallet connected:\n${account.address}\n\nName: ${account.meta.name || 'Unknown'}`);
+
+                connectBtn.textContent = 'Connected ✓';
+                connectBtn.disabled = true;
+            } catch (err) {
+                showResult('Error: ' + err.message, true);
+                connectBtn.disabled = false;
+                connectBtn.textContent = 'Connect Wallet';
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>
